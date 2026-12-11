@@ -14,6 +14,8 @@ vi.mock('../../services/social', async (original) => ({
   retryPost: vi.fn(),
   setWhatsAppNumber: vi.fn(),
   unlinkAccount: vi.fn(),
+  getSocialSetup: vi.fn(),
+  saveSocialSetup: vi.fn(),
 }))
 vi.mock('../../utils/navigate', () => ({ goToExternal: vi.fn() }))
 
@@ -43,7 +45,19 @@ const failedPost: social.SocialPost = {
 
 const picture = () => new File(['png-bytes'], 'phone.png', { type: 'image/png' })
 
+const setup: social.SocialSetup = {
+  publicUrl: 'https://pos.tavuzi.test',
+  domain: 'pos.tavuzi.test',
+  metaAppId: null,
+  metaSecretSaved: false,
+  metaRedirectUri: 'https://pos.tavuzi.test/api/social/callback/meta',
+  tiktokClientKey: null,
+  tiktokSecretSaved: false,
+  tiktokRedirectUri: 'https://pos.tavuzi.test/api/social/callback/tiktok',
+}
+
 beforeEach(() => {
+  vi.mocked(social.getSocialSetup).mockResolvedValue(setup)
   vi.mocked(social.listAccounts).mockResolvedValue([
     account('FACEBOOK', true, 'Tavuzi Gadgets'),
     account('INSTAGRAM', true, '@tavuzigadgets'),
@@ -131,7 +145,7 @@ describe('SocialPage', () => {
 
   it('lets the owner link TikTok on its sign-in page, but not a manager', async () => {
     renderApp('/social', 'OWNER')
-    await userEvent.click(await screen.findByRole('button', { name: 'Link TikTok' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Log in with TikTok' }))
     expect(social.startLink).toHaveBeenCalledWith('TIKTOK')
     expect(navigate.goToExternal).toHaveBeenCalledWith('https://tiktok.test/auth?state=x')
   })
@@ -139,7 +153,29 @@ describe('SocialPage', () => {
   it('hides linking from managers', async () => {
     renderApp('/social', 'MANAGER')
     await screen.findByText('Accounts')
-    expect(screen.queryByRole('button', { name: 'Link TikTok' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log in with TikTok' })).not.toBeInTheDocument()
+  })
+
+  it('walks the owner through the one-time app keys and checks them', async () => {
+    vi.mocked(social.saveSocialSetup).mockResolvedValue({
+      setup: { ...setup, metaAppId: '123', metaSecretSaved: true },
+      metaProblem: null,
+      tiktokProblem: null,
+    })
+    renderApp('/social', 'OWNER')
+    expect(await screen.findByText('Facebook app missing')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.getAllByText('https://pos.tavuzi.test/api/social/callback/meta')).toHaveLength(1)
+    await userEvent.type(screen.getByLabelText('App ID'), '123')
+    await userEvent.type(screen.getByLabelText('App secret'), 'shh')
+    await userEvent.click(screen.getByRole('button', { name: 'Save and check keys' }))
+    expect(social.saveSocialSetup).toHaveBeenCalledWith({
+      metaAppId: '123',
+      metaAppSecret: 'shh',
+      tiktokClientKey: '',
+      tiktokClientSecret: '',
+    })
+    expect(await screen.findByText('Saved. Now link the accounts below.')).toBeInTheDocument()
   })
 
   it('says which accounts were linked on the way back from Facebook', async () => {

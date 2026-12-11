@@ -11,6 +11,7 @@ import java.util.Optional;
 import ke.bscodes.possystemfortavuzigadgetsbackend.common.ApiException;
 import ke.bscodes.possystemfortavuzigadgetsbackend.customers.CustomerService;
 import ke.bscodes.possystemfortavuzigadgetsbackend.security.AuthUser;
+import ke.bscodes.possystemfortavuzigadgetsbackend.settings.TokenCipher;
 import ke.bscodes.possystemfortavuzigadgetsbackend.social.SocialDtos.AccountView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +34,7 @@ public class SocialLinkService {
   private final MetaClient meta;
   private final TikTokClient tiktok;
   private final TokenCipher cipher;
-  private final SocialProperties props;
+  private final SocialSettings settings;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
 
@@ -43,14 +44,14 @@ public class SocialLinkService {
       MetaClient meta,
       TikTokClient tiktok,
       TokenCipher cipher,
-      SocialProperties props,
+      SocialSettings settings,
       Clock clock) {
     this.accounts = accounts;
     this.states = states;
     this.meta = meta;
     this.tiktok = tiktok;
     this.cipher = cipher;
-    this.props = props;
+    this.settings = settings;
     this.clock = clock;
   }
 
@@ -79,17 +80,17 @@ public class SocialLinkService {
       return null;
     }
     boolean keys =
-        network == SocialNetwork.TIKTOK ? props.tiktokConfigured() : props.metaConfigured();
+        network == SocialNetwork.TIKTOK ? props().tiktokConfigured() : props().metaConfigured();
+    if (!props().hasPublicUrl()) {
+      return "First give the shop an internet address: More → Remote access.";
+    }
     if (!keys) {
       return network == SocialNetwork.TIKTOK
-          ? "Set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET on the server."
-          : "Set META_APP_ID and META_APP_SECRET on the server.";
-    }
-    if (!props.hasPublicUrl()) {
-      return "Set APP_PUBLIC_URL (the shop's public https address) on the server.";
+          ? "Add the TikTok app keys under \"Set up\" below (one time)."
+          : "Add the Facebook app keys under \"Set up\" below (one time).";
     }
     if (!cipher.ready()) {
-      return "Set SOCIAL_TOKEN_KEY (at least 16 characters) on the server.";
+      return "The server has no encryption key (JWT_SECRET or SOCIAL_TOKEN_KEY).";
     }
     return null;
   }
@@ -202,5 +203,10 @@ public class SocialLinkService {
   @Transactional(readOnly = true)
   public Optional<String> whatsAppNumber() {
     return accounts.findById(SocialNetwork.WHATSAPP).map(SocialAccount::getExternalId);
+  }
+
+  /** The settings in use right now (setup screen first, then .env). */
+  private SocialProperties props() {
+    return settings.current();
   }
 }

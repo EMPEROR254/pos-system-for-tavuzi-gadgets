@@ -5,10 +5,25 @@ the app, its own Java runtime and PostgreSQL. Nothing else has to be installed f
 
 ## Making a new installer
 
-In BS Codes: open the project → **Build** tab → **Build Windows installer**. BS Codes
-pushes the code with an `installer-…` tag; GitHub builds the `.exe` on a Windows machine
-(`.github/workflows/windows-installer.yml`), installs it there as a test, and attaches it to
-a GitHub release. BS Codes shows the download link when it is ready (about 15 minutes).
+In BS Codes: open the project → **Build** tab → **Build Windows installer**. BS Codes runs
+`installer\windows\build-installer.ps1` on this PC: it builds the web app and the jar, adds
+a private Java runtime, PostgreSQL and WinSW, and makes the `.exe` with Inno Setup in
+`installer\windows\Output\`. The first build downloads PostgreSQL once (~300 MB, cached in
+`%LOCALAPPDATA%\BSCodes\installer-cache`); later builds take a few minutes.
+
+You can also run it yourself from the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\windows\build-installer.ps1 -AppVersion 1.0.5
+```
+
+Needs JDK 21, Maven, Node.js (for a web app) and Inno Setup 6
+(`winget install -e --id JRSoftware.InnoSetup`).
+
+**Test before giving it to a client:** install it in **Windows Sandbox** (Windows 11 Pro:
+Start → "Turn Windows features on or off" → Windows Sandbox), which is thrown away when
+closed. Run the setup there, check the app opens, then run the same setup again to check an
+upgrade keeps the data and makes `backups\before-upgrade-*.dump`.
 
 ## Installing on the client's PC
 
@@ -33,6 +48,21 @@ a GitHub release. BS Codes shows the download link when it is ready (about 15 mi
 - Windows services: `pos-system-for-tavuzi-gadgets-db` (PostgreSQL) and `pos-system-for-tavuzi-gadgets` (the app). Both start with the PC.
 - The app listens on port 8080 (or the next free port); phones and tablets on the same Wi-Fi
   can open `http://<pc-address>:<port>/`.
+
+## Remote access (the owner's phone, from anywhere)
+
+The installer includes `cloudflared` (Cloudflare Tunnel) in `tools\`, but it does nothing until
+it is set up, once:
+
+1. The shop needs a domain (e.g. `shop.co.ke`) added to a free Cloudflare account.
+2. In Cloudflare: **Zero Trust → Networks → Tunnels → Create a tunnel** (Cloudflared). Add a
+   public hostname (e.g. `pos.shop.co.ke`) pointing to `HTTP localhost:<port>` (the app's port).
+3. On the PC: Start menu → **Set up remote access (POS System for Tavuzi Gadgets)** → paste the install command
+   or token Cloudflare shows. It runs as the `Cloudflared` Windows service and starts with the PC.
+   Run it again to change the token; `remote-access.ps1 -Remove` switches it off.
+
+Nothing is opened on the router: the tunnel connects out to Cloudflare. The same https address
+is what M-Pesa, SMS and social media callbacks need. Uninstalling the app removes the tunnel.
 
 ## Changing a setting
 

@@ -64,6 +64,9 @@ public class EtimsInvoice {
   private Instant createdAt;
   private Instant sentAt;
 
+  /** SANDBOX or PRODUCTION: which KRA system signed it. */
+  private String kraEnvironment;
+
   protected EtimsInvoice() {}
 
   public EtimsInvoice(
@@ -78,8 +81,9 @@ public class EtimsInvoice {
   }
 
   /** KRA signed it: keep what goes on the receipt. */
-  public void markSent(EtimsClient.Signed signed, Instant now) {
+  public void markSent(EtimsClient.Signed signed, Instant now, String environment) {
     status = Status.SENT;
+    kraEnvironment = environment;
     attempts++;
     lastError = null;
     scuReceiptNo = signed.receiptNo();
@@ -192,5 +196,9 @@ public class EtimsInvoice {
 
   public Instant getSentAt() {
     return sentAt;
+  }
+
+  public String getKraEnvironment() {
+    return kraEnvironment;
   }
 }

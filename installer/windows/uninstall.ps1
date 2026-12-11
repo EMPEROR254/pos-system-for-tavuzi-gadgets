@@ -1,4 +1,5 @@
-# Removes the POS System for Tavuzi Gadgets services, shortcuts, firewall rule and backup task.
+# Removes the POS System for Tavuzi Gadgets services (and its remote access tunnel), shortcuts,
+# firewall rule and backup task.
 # Written by BS Codes; run by the uninstaller before it deletes the program files.
 #
 # The data in C:\ProgramData\pos-system-for-tavuzi-gadgets (database, backups, settings) is KEPT on
@@ -18,6 +19,13 @@ if (Get-Service -Name $Slug -ErrorAction SilentlyContinue) {
 if (Get-Service -Name $DbService -ErrorAction SilentlyContinue) {
   Stop-Service -Name $DbService -Force -ErrorAction SilentlyContinue
   & (Join-Path $PSScriptRoot 'pgsql\bin\pg_ctl.exe') unregister -N $DbService
+}
+
+# The remote access tunnel, if it runs our copy of cloudflared (tools\ is about to be deleted).
+$tunnel = Get-CimInstance Win32_Service -Filter "Name='Cloudflared'" -ErrorAction SilentlyContinue
+if ($tunnel -and $tunnel.PathName -like "*$PSScriptRoot*") {
+  Stop-Service -Name 'Cloudflared' -Force -ErrorAction SilentlyContinue
+  & (Join-Path $PSScriptRoot 'tools\cloudflared.exe') service uninstall
 }
 
 Get-NetFirewallRule -ErrorAction SilentlyContinue |

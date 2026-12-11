@@ -36,6 +36,7 @@ const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'))
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'))
 const SocialPage = lazy(() => import('./pages/social/SocialPage'))
 const EtimsPage = lazy(() => import('./pages/settings/EtimsPage'))
+const RemoteAccessPage = lazy(() => import('./pages/settings/RemoteAccessPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 export function App() {
@@ -136,6 +137,7 @@ export function AppRoutes() {
         <Route path="reports" element={guarded('VIEW_REPORTS', <ReportsPage />)} />
         <Route path="reports/mpesa" element={guarded('VIEW_REPORTS', <MpesaReconciliationPage />)} />
         <Route path="settings/etims" element={guarded('VIEW_REPORTS', <EtimsPage />)} />
+        <Route path="settings/remote-access" element={guarded('MANAGE_SETTINGS', <RemoteAccessPage />)} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

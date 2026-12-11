@@ -28,19 +28,19 @@ public class TikTokClient {
   static final String SCOPES = "user.info.basic,video.upload";
 
   private final RestClient http;
-  private final SocialProperties props;
+  private final SocialSettings settings;
 
-  public TikTokClient(RestClient.Builder builder, SocialProperties props) {
+  public TikTokClient(RestClient.Builder builder, SocialSettings settings) {
     this.http = builder.clone().build();
-    this.props = props;
+    this.settings = settings;
   }
 
   public String authorizeUrl(String state) {
-    return UriComponentsBuilder.fromUriString(props.tiktokAuthUrl())
-        .queryParam("client_key", props.tiktokClientKey())
+    return UriComponentsBuilder.fromUriString(props().tiktokAuthUrl())
+        .queryParam("client_key", props().tiktokClientKey())
         .queryParam("scope", SCOPES)
         .queryParam("response_type", "code")
-        .queryParam("redirect_uri", props.redirectUri("tiktok"))
+        .queryParam("redirect_uri", props().redirectUri("tiktok"))
         .queryParam("state", state)
         .encode()
         .toUriString();
@@ -50,7 +50,7 @@ public class TikTokClient {
     MultiValueMap<String, String> form = form();
     form.add("code", code);
     form.add("grant_type", "authorization_code");
-    form.add("redirect_uri", props.redirectUri("tiktok"));
+    form.add("redirect_uri", props().redirectUri("tiktok"));
     return tokens(form);
   }
 
@@ -67,7 +67,7 @@ public class TikTokClient {
         check(
             SocialHttp.send(
                 http.get()
-                    .uri(props.tiktokApiUrl() + "/v2/user/info/?fields=open_id,display_name")
+                    .uri(props().tiktokApiUrl() + "/v2/user/info/?fields=open_id,display_name")
                     .headers(h -> h.setBearerAuth(accessToken)),
                 "TikTok"));
     return reply.path("data").path("user").path("display_name").asText("TikTok account");
@@ -95,7 +95,7 @@ public class TikTokClient {
         check(
             SocialHttp.send(
                 http.post()
-                    .uri(props.tiktokApiUrl() + "/v2/post/publish/content/init/")
+                    .uri(props().tiktokApiUrl() + "/v2/post/publish/content/init/")
                     .headers(h -> h.setBearerAuth(accessToken))
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body),
@@ -107,7 +107,7 @@ public class TikTokClient {
     JsonNode t =
         SocialHttp.send(
             http.post()
-                .uri(props.tiktokApiUrl() + "/v2/oauth/token/")
+                .uri(props().tiktokApiUrl() + "/v2/oauth/token/")
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form),
             "TikTok");
@@ -124,8 +124,8 @@ public class TikTokClient {
 
   private MultiValueMap<String, String> form() {
     MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-    form.add("client_key", props.tiktokClientKey());
-    form.add("client_secret", props.tiktokClientSecret());
+    form.add("client_key", props().tiktokClientKey());
+    form.add("client_secret", props().tiktokClientSecret());
     return form;
   }
 
@@ -137,5 +137,31 @@ public class TikTokClient {
       throw new SocialApiException("TikTok: " + SocialHttp.message(reply, 400), retry);
     }
     return reply;
+  }
+
+  /**
+   * Checks the client key and secret typed on the setup screen (a client token only comes back for
+   * a right pair). Returns null when they work, otherwise what TikTok said.
+   */
+  public String checkApp() {
+    MultiValueMap<String, String> form = form();
+    form.add("grant_type", "client_credentials");
+    try {
+      JsonNode t =
+          SocialHttp.send(
+              http.post()
+                  .uri(props().tiktokApiUrl() + "/v2/oauth/token/")
+                  .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                  .body(form),
+              "TikTok");
+      return t.hasNonNull("access_token") ? null : "TikTok: " + SocialHttp.message(t, 400);
+    } catch (SocialApiException e) {
+      return e.getMessage();
+    }
+  }
+
+  /** The settings in use right now (setup screen first, then .env). */
+  private SocialProperties props() {
+    return settings.current();
   }
 }

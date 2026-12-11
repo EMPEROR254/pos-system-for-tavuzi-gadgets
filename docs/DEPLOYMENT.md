@@ -13,18 +13,17 @@
    policy); set `PRINTER_HOST` once a network thermal printer is installed,
    otherwise staff print receipts from the browser. The printer can also be set
    on the Hardware screen (see docs/HARDWARE.md for what to buy).
-   SMS receipts and promotions need an Africa's Talking account: set `AT_USERNAME`,
-   `AT_API_KEY` and (once approved) `AT_SENDER_ID`. Without a key, SMS are only logged.
-   Set `SMS_CALLBACK_TOKEN` to a long random string, then in the Africa's Talking
-   dashboard (SMS → Callback URLs) enter, with the site's public HTTPS address:
-   delivery reports `https://<site>/api/sms/callbacks/<token>/delivery`,
-   incoming messages `.../<token>/inbound` (needs a shortcode or two-way number,
-   so "Reply STOP" works) and bulk opt-out `.../<token>/opt-out`.
-   Promotions are held between `SMS_QUIET_START` and `SMS_QUIET_END` (Nairobi time).
-   Social media posting (Facebook, Instagram, TikTok) needs `APP_PUBLIC_URL`,
-   `SOCIAL_TOKEN_KEY` and the app keys - see docs/SOCIAL_MEDIA.md.
-   KRA eTIMS stays `OFF` (invoices are kept, not sent) until the shop's device is
-   registered with KRA - see docs/ETIMS.md for the steps.
+   The integrations are set up by the owner **on their screens**, no file editing needed
+   (the `.env` values below still work and are used when nothing is saved on a screen):
+   - the shop's public https address: More → Remote access (docs/REMOTE_ACCESS.md;
+     `APP_PUBLIC_URL`);
+   - SMS: SMS screen → SMS account (docs/SMS.md; `AT_*`, `SMS_*`). Without an account,
+     SMS are only logged;
+   - social media: Social media → Set up (docs/SOCIAL_MEDIA.md; `META_*`, `TIKTOK_*`);
+   - KRA eTIMS: More → KRA eTIMS → Connect to KRA (docs/ETIMS.md; `ETIMS_*`). It stays
+     `OFF` (invoices are kept, not sent) until the device is activated.
+   Secrets typed on the screens are stored encrypted with `SOCIAL_TOKEN_KEY` (or
+   `JWT_SECRET` when that is not set).
 4. `docker compose up -d --build`.
 5. Put Nginx or Caddy in front for HTTPS (Caddy gets certificates automatically):
    `app.example.co.ke { reverse_proxy localhost:8080 }`.

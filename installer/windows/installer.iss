@@ -1,6 +1,6 @@
 ; Windows installer for POS System for Tavuzi Gadgets. Written by BS Codes.
 ;
-; Built on a GitHub Windows machine by .github/workflows/windows-installer.yml
+; Built on Brian's Windows PC by installer\windows\build-installer.ps1
 ; (Inno Setup: https://jrsoftware.org/isinfo.php). It copies the app, its own
 ; Java and PostgreSQL into Program Files, then runs setup.ps1, which creates
 ; the database, the settings, the Windows services and the shortcuts.
@@ -34,12 +34,16 @@ CloseApplications=no
 Source: "build\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs
 Source: "build\java\*"; DestDir: "{app}\java"; Flags: ignoreversion recursesubdirs
 Source: "build\pgsql\*"; DestDir: "{app}\pgsql"; Flags: ignoreversion recursesubdirs
+Source: "build\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
 Source: "build\settings-example.env"; DestDir: "{app}"; Flags: ignoreversion
 Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "backup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "uninstall.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "remote-access.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
+; Remote access from the owner's phone (Cloudflare Tunnel); asks for administrator rights itself.
+Name: "{commonprograms}\Set up remote access (POS System for Tavuzi Gadgets)"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\remote-access.ps1"""; WorkingDir: "{app}"
 Name: "{commonprograms}\POS System for Tavuzi Gadgets backups"; Filename: "{commonappdata}\pos-system-for-tavuzi-gadgets\backups"
 
 [Run]
@@ -70,6 +74,8 @@ var
 begin
   Exec(ExpandConstant('{sys}\net.exe'), 'stop "pos-system-for-tavuzi-gadgets"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Exec(ExpandConstant('{sys}\net.exe'), 'stop "pos-system-for-tavuzi-gadgets-db"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // The remote access tunnel runs tools\cloudflared.exe, which is replaced too (setup.ps1 starts it again).
+  Exec(ExpandConstant('{sys}\net.exe'), 'stop "Cloudflared"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := '';
 end;
 

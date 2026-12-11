@@ -67,7 +67,7 @@ public class EtimsService {
   private final SaleReturnRepository returns;
   private final ProductRepository products;
   private final EtimsClient client;
-  private final EtimsProperties props;
+  private final EtimsSettings settings;
   private final Clock clock;
 
   public EtimsService(
@@ -76,14 +76,14 @@ public class EtimsService {
       SaleReturnRepository returns,
       ProductRepository products,
       EtimsClient client,
-      EtimsProperties props,
+      EtimsSettings settings,
       Clock clock) {
     this.invoices = invoices;
     this.sales = sales;
     this.returns = returns;
     this.products = products;
     this.client = client;
-    this.props = props;
+    this.settings = settings;
     this.clock = clock;
   }
 
@@ -117,7 +117,7 @@ public class EtimsService {
   /** Invoices due to be sent now (none while eTIMS is switched off). */
   @Transactional(readOnly = true)
   public List<Long> due() {
-    if (!props.enabled()) {
+    if (!settings.current().enabled()) {
       return List.of();
     }
     return invoices.due(clock.instant(), PageRequest.of(0, BATCH));
@@ -136,7 +136,8 @@ public class EtimsService {
       Map<String, Object> request;
       if (invoice.getKind() == Kind.SALE) {
         registerItems(sale.getLines());
-        request = EtimsMapper.sale(sale, invoice.getInvoiceNo(), props.defaultItemClass());
+        request =
+            EtimsMapper.sale(sale, invoice.getInvoiceNo(), settings.current().defaultItemClass());
       } else {
         // KRA must have the sale's invoice before its credit note.
         EtimsInvoice original =
@@ -159,9 +160,9 @@ public class EtimsService {
                                 l.getSaleLine(), l.getQuantity(), l.getAmount(), l.getVatAmount()))
                     .toList(),
                 ret.getCreatedAt(),
-                props.defaultItemClass());
+                settings.current().defaultItemClass());
       }
-      invoice.markSent(client.saveSale(request), now);
+      invoice.markSent(client.saveSale(request), now, settings.current().mode().name());
     } catch (EtimsClient.Unreachable e) {
       log.warn("eTIMS invoice {} not sent yet: {}", invoice.getInvoiceNo(), e.getMessage());
       invoice.retryLater(e.getMessage(), now);
@@ -179,7 +180,9 @@ public class EtimsService {
         continue;
       }
       String itemClass =
-          p.getEtimsItemClass() == null ? props.defaultItemClass() : p.getEtimsItemClass();
+          p.getEtimsItemClass() == null
+              ? settings.current().defaultItemClass()
+              : p.getEtimsItemClass();
       client.saveItem(EtimsMapper.item(p, itemClass, p.getVatCategory().etimsCode()));
       p.markEtimsRegistered(clock.instant());
     }
@@ -215,7 +218,7 @@ public class EtimsService {
                     i.getScuDate(),
                     i.getReceiptSignature() == null
                         ? null
-                        : props.verifyUrl(i.getReceiptSignature())))
+                        : settings.current().verifyUrl(i.getReceiptSignature())))
         .orElse(null);
   }
 
@@ -227,7 +230,7 @@ public class EtimsService {
   @Transactional(readOnly = true)
   public Summary summary() {
     return new Summary(
-        props.mode().name(),
+        settings.current().mode().name(),
         invoices.countByStatus(Status.PENDING),
         invoices.countByStatus(Status.SENT),
         invoices.countByStatus(Status.REJECTED));

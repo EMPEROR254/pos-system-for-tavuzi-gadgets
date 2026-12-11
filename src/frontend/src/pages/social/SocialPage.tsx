@@ -12,6 +12,7 @@ import { toast } from '../../utils/toast'
 import { PostComposer } from './PostComposer'
 import { PostList } from './PostList'
 import { SocialAccounts } from './SocialAccounts'
+import { SocialSetup } from './SocialSetup'
 
 export default function SocialPage() {
   const user = useSession((s) => s.user)
@@ -45,6 +46,7 @@ export default function SocialPage() {
         <>
           <PostComposer accounts={accounts.data} />
           <PostList />
+          {can(user, 'MANAGE_SETTINGS') && <SocialSetup />}
           <SocialAccounts accounts={accounts.data} canManage={can(user, 'MANAGE_SETTINGS')} />
         </>
       )}

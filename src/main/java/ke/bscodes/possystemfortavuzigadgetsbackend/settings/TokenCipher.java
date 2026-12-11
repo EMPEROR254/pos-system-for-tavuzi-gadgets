@@ -1,4 +1,4 @@
-package ke.bscodes.possystemfortavuzigadgetsbackend.social;
+package ke.bscodes.possystemfortavuzigadgetsbackend.settings;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -8,14 +8,13 @@ import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.stereotype.Component;
 
 /**
- * Encrypts the linked accounts' access tokens before they go into the database (AES-256-GCM, a new
- * random IV each time), so a copied database backup can't be used to post as the shop. The key is
- * derived from SOCIAL_TOKEN_KEY, which lives only in .env.
+ * Encrypts secrets before they go into the database: the linked social accounts' access tokens and
+ * the API keys typed on the setup screens (AES-256-GCM, a new random IV each time), so a copied
+ * database backup can't be used to post as the shop or send SMS on its account. The key comes from
+ * .env (see SettingsConfig), never from the database.
  */
-@Component
 public class TokenCipher {
 
   static final int MIN_KEY_LENGTH = 16;
@@ -25,8 +24,7 @@ public class TokenCipher {
   private final SecretKeySpec key;
   private final SecureRandom random = new SecureRandom();
 
-  public TokenCipher(SocialProperties props) {
-    String secret = props.tokenKey();
+  public TokenCipher(String secret) {
     this.key =
         secret == null || secret.length() < MIN_KEY_LENGTH
             ? null
@@ -52,7 +50,7 @@ public class TokenCipher {
       System.arraycopy(sealed, 0, out, iv.length, sealed.length);
       return Base64.getEncoder().encodeToString(out);
     } catch (GeneralSecurityException e) {
-      throw new IllegalStateException("Could not encrypt the token", e);
+      throw new IllegalStateException("Could not encrypt the secret", e);
     }
   }
 
@@ -68,13 +66,13 @@ public class TokenCipher {
           Cipher.DECRYPT_MODE, requireKey(), new GCMParameterSpec(TAG_BITS, in, 0, IV_BYTES));
       return new String(cipher.doFinal(in, IV_BYTES, in.length - IV_BYTES), StandardCharsets.UTF_8);
     } catch (GeneralSecurityException | IllegalArgumentException e) {
-      throw new IllegalStateException("The saved token can't be read - link the account again", e);
+      throw new IllegalStateException("The saved secret can't be read - enter or link it again", e);
     }
   }
 
   private SecretKeySpec requireKey() {
     if (key == null) {
-      throw new IllegalStateException("SOCIAL_TOKEN_KEY is not set");
+      throw new IllegalStateException("No encryption key is set (SOCIAL_TOKEN_KEY)");
     }
     return key;
   }

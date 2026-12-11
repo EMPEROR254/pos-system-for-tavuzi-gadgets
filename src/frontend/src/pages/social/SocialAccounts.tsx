@@ -1,6 +1,7 @@
-// The shop's linked social media. The owner links Facebook (with the Instagram
-// business account connected to the Page) and TikTok through their own sign-in
-// pages, and saves the WhatsApp Business number.
+// The shop's linked social media. The owner logs in with Facebook (which also
+// links the Instagram business account connected to the Page) and TikTok on
+// their own sign-in pages - the access tokens are fetched automatically - and
+// saves the WhatsApp Business number.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '../../components/Button'
@@ -99,7 +100,7 @@ function AccountCard({ account: a, canManage }: { account: SocialAccount; canMan
         <div className="flex flex-wrap gap-2">
           {a.canLink ? (
             <Button variant={a.linked ? 'secondary' : 'primary'} busy={busy} onClick={() => void link()}>
-              {a.linked ? 'Link again' : `Link ${a.network === 'INSTAGRAM' ? 'with Facebook' : label}`}
+              {a.linked ? 'Log in again' : `Log in with ${a.network === 'INSTAGRAM' ? 'Facebook' : label}`}
             </Button>
           ) : (
             <p className="text-sm text-muted">{a.setup}</p>

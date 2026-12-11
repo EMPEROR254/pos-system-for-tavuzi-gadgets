@@ -14,7 +14,25 @@ vi.mock('../../services/messages', async (original) => ({
   listReplies: vi.fn(),
   smsAccount: vi.fn(),
   resendMessage: vi.fn(),
+  getSmsSetup: vi.fn(),
+  saveSmsSetup: vi.fn(),
+  sendTestSms: vi.fn(),
+  removeSmsAccount: vi.fn(),
 }))
+
+const notSetUp: messages.SmsSetup = {
+  live: false,
+  testMode: false,
+  username: null,
+  apiKeySaved: false,
+  apiKeyEnding: null,
+  senderId: null,
+  promoFooter: 'Reply STOP to opt out.',
+  quietStart: '20:00',
+  quietEnd: '08:00',
+  savedOnScreen: false,
+  callbacks: null,
+}
 vi.mock('../../services/products', async (original) => ({
   ...(await original<typeof products>()),
   productCategories: vi.fn(),
@@ -80,6 +98,7 @@ beforeEach(() => {
     totalPages: 1,
   })
   vi.mocked(messages.smsAccount).mockResolvedValue({ live: true, balance: 'KES 1,250.00', quietHours: '20:00-08:00' })
+  vi.mocked(messages.getSmsSetup).mockResolvedValue({ ...notSetUp, live: true, username: 'tavuzi', apiKeySaved: true })
   vi.mocked(messages.resendMessage).mockResolvedValue(undefined)
   vi.mocked(messages.sendCampaign).mockClear()
 })
@@ -159,6 +178,32 @@ describe('MessagesPage', () => {
       category: 'Phones',
       sendAt: undefined,
     })
+  })
+
+  it('walks the owner through the SMS account and checks it', async () => {
+    vi.mocked(messages.getSmsSetup).mockResolvedValue(notSetUp)
+    vi.mocked(messages.saveSmsSetup).mockResolvedValue({
+      setup: { ...notSetUp, live: true, username: 'tavuzi', apiKeySaved: true, apiKeyEnding: '…abcd' },
+      ok: true,
+      balance: 'KES 500.00',
+      problem: null,
+    })
+    renderApp('/messages', 'OWNER')
+    expect(await screen.findByText('Not set up')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Username'), 'tavuzi')
+    await userEvent.type(screen.getByLabelText('API key'), 'atsk_secret_abcd')
+    await userEvent.click(screen.getByRole('button', { name: 'Save and check' }))
+    expect(messages.saveSmsSetup).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'tavuzi', apiKey: 'atsk_secret_abcd', testMode: false }),
+    )
+    expect(await screen.findByText("Africa's Talking accepted the account. Balance: KES 500.00.")).toBeInTheDocument()
+  })
+
+  it('tells a manager to ask the owner when SMS is not set up', async () => {
+    vi.mocked(messages.getSmsSetup).mockResolvedValue(notSetUp)
+    renderApp('/messages', 'MANAGER')
+    expect(await screen.findByText('Ask the owner to set up the SMS account.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('API key')).not.toBeInTheDocument()
   })
 
   it('is not for cashiers', async () => {

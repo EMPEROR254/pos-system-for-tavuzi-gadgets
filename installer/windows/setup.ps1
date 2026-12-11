@@ -259,6 +259,11 @@ if (-not (Get-Service -Name $Slug -ErrorAction SilentlyContinue)) {
 }
 Start-Service -Name $Slug
 
+# Upgrades: the installer stopped the remote access tunnel to replace cloudflared.exe.
+if (Get-Service -Name 'Cloudflared' -ErrorAction SilentlyContinue) {
+  Start-Service -Name 'Cloudflared' -ErrorAction SilentlyContinue
+}
+
 # Phones and tablets on the shop's network may open the app (private networks only).
 $ruleName = "$AppName (port $($state.appPort))"
 if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)) {

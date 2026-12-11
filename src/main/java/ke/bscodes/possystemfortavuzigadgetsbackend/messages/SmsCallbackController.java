@@ -14,9 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Africa's Talking calls these (form posts) with delivery reports, customers' replies and network
- * opt-outs. Africa's Talking does not sign its callbacks, so the URL carries a long secret
- * (SMS_CALLBACK_TOKEN); a wrong or missing token looks like a page that doesn't exist. We always
- * answer 200 quickly for things we can't use, or the provider keeps retrying.
+ * opt-outs. Africa's Talking does not sign its callbacks, so the URL carries a long secret (made by
+ * the SMS setup screen, or SMS_CALLBACK_TOKEN); a wrong or missing token looks like a page that
+ * doesn't exist. We always answer 200 quickly for things we can't use, or the provider keeps
+ * retrying.
  */
 @RestController
 @RequestMapping("/api/sms/callbacks/{token}")
@@ -25,11 +26,11 @@ public class SmsCallbackController {
   private static final Logger log = LoggerFactory.getLogger(SmsCallbackController.class);
 
   private final MessageService service;
-  private final SmsProperties props;
+  private final SmsSettings settings;
 
-  public SmsCallbackController(MessageService service, SmsProperties props) {
+  public SmsCallbackController(MessageService service, SmsSettings settings) {
     this.service = service;
-    this.props = props;
+    this.settings = settings;
   }
 
   /** Fields: id, status (Success, Failed, Rejected...), phoneNumber, failureReason. */
@@ -76,6 +77,7 @@ public class SmsCallbackController {
 
   private void check(String token) {
     // Constant-time compare, so the token can't be guessed one character at a time.
+    SmsProperties props = settings.current();
     if (!props.callbacksEnabled()
         || !MessageDigest.isEqual(
             token.getBytes(StandardCharsets.UTF_8),

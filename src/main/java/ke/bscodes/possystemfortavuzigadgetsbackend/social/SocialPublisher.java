@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import ke.bscodes.possystemfortavuzigadgetsbackend.settings.TokenCipher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -32,7 +33,7 @@ public class SocialPublisher {
   private final MetaClient meta;
   private final TikTokClient tiktok;
   private final TokenCipher cipher;
-  private final SocialProperties props;
+  private final SocialSettings settings;
   private final Clock clock;
 
   public SocialPublisher(
@@ -42,7 +43,7 @@ public class SocialPublisher {
       MetaClient meta,
       TikTokClient tiktok,
       TokenCipher cipher,
-      SocialProperties props,
+      SocialSettings settings,
       Clock clock) {
     this.targets = targets;
     this.posts = posts;
@@ -50,7 +51,7 @@ public class SocialPublisher {
     this.meta = meta;
     this.tiktok = tiktok;
     this.cipher = cipher;
-    this.props = props;
+    this.settings = settings;
     this.clock = clock;
   }
 
@@ -90,7 +91,7 @@ public class SocialPublisher {
                   tiktokToken(account, now),
                   Captions.tiktokTitle(post.getTitle()),
                   post.getCaption(),
-                  props.imageUrl(post.getImageToken()));
+                  props().imageUrl(post.getImageToken()));
           t.done(SocialPostTarget.Status.SENT_TO_INBOX, id, now);
         }
         case WHATSAPP -> t.failed("WhatsApp posts are shared from the phone.", false, now);
@@ -112,7 +113,7 @@ public class SocialPublisher {
           meta.instagramContainer(
               account.getExternalId(),
               token,
-              props.imageUrl(post.getImageToken()),
+              props().imageUrl(post.getImageToken()),
               post.getCaption());
     }
     String status = meta.instagramStatus(container, token);
@@ -139,5 +140,10 @@ public class SocialPublisher {
         cipher.encrypt(fresh.refreshToken()),
         now.plusSeconds(fresh.expiresIn()));
     return fresh.accessToken();
+  }
+
+  /** The settings in use right now (setup screen first, then .env). */
+  private SocialProperties props() {
+    return settings.current();
   }
 }

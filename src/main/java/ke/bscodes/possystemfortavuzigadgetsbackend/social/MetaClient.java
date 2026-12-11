@@ -26,17 +26,17 @@ public class MetaClient {
           + "instagram_basic,instagram_content_publish";
 
   private final RestClient http;
-  private final SocialProperties props;
+  private final SocialSettings settings;
 
-  public MetaClient(RestClient.Builder builder, SocialProperties props) {
+  public MetaClient(RestClient.Builder builder, SocialSettings settings) {
     this.http = builder.clone().build();
-    this.props = props;
+    this.settings = settings;
   }
 
   public String authorizeUrl(String state) {
-    return UriComponentsBuilder.fromUriString(props.metaDialogUrl())
-        .queryParam("client_id", props.metaAppId())
-        .queryParam("redirect_uri", props.redirectUri("meta"))
+    return UriComponentsBuilder.fromUriString(props().metaDialogUrl())
+        .queryParam("client_id", props().metaAppId())
+        .queryParam("redirect_uri", props().redirectUri("meta"))
         .queryParam("state", state)
         .queryParam("response_type", "code")
         .queryParam("scope", SCOPES)
@@ -51,17 +51,17 @@ public class MetaClient {
   public java.util.List<Page> pages(String code) {
     String shortToken =
         get(graph("/oauth/access_token")
-                .queryParam("client_id", props.metaAppId())
-                .queryParam("client_secret", props.metaAppSecret())
-                .queryParam("redirect_uri", props.redirectUri("meta"))
+                .queryParam("client_id", props().metaAppId())
+                .queryParam("client_secret", props().metaAppSecret())
+                .queryParam("redirect_uri", props().redirectUri("meta"))
                 .queryParam("code", code))
             .path("access_token")
             .asText();
     String longToken =
         get(graph("/oauth/access_token")
                 .queryParam("grant_type", "fb_exchange_token")
-                .queryParam("client_id", props.metaAppId())
-                .queryParam("client_secret", props.metaAppSecret())
+                .queryParam("client_id", props().metaAppId())
+                .queryParam("client_secret", props().metaAppSecret())
                 .queryParam("fb_exchange_token", shortToken))
             .path("access_token")
             .asText();
@@ -107,7 +107,7 @@ public class MetaClient {
     JsonNode reply =
         SocialHttp.send(
             http.post()
-                .uri(props.metaGraphUrl() + "/" + pageId + "/photos")
+                .uri(props().metaGraphUrl() + "/" + pageId + "/photos")
                 .headers(h -> h.setBearerAuth(pageToken))
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(form),
@@ -148,7 +148,7 @@ public class MetaClient {
   private JsonNode postForm(String path, String token, MultiValueMap<String, String> form) {
     return SocialHttp.send(
         http.post()
-            .uri(props.metaGraphUrl() + path)
+            .uri(props().metaGraphUrl() + path)
             .headers(h -> h.setBearerAuth(token))
             .contentType(MediaType.APPLICATION_FORM_URLENCODED)
             .body(form),
@@ -156,10 +156,33 @@ public class MetaClient {
   }
 
   private UriComponentsBuilder graph(String path) {
-    return UriComponentsBuilder.fromUriString(props.metaGraphUrl() + path);
+    return UriComponentsBuilder.fromUriString(props().metaGraphUrl() + path);
   }
 
   private JsonNode get(UriComponentsBuilder uri) {
     return SocialHttp.send(http.get().uri(uri.encode().toUriString()), "Facebook");
+  }
+
+  /**
+   * Checks the app ID and secret typed on the setup screen: Facebook only gives an app token for a
+   * right pair. Returns null when they work, otherwise what Facebook said.
+   */
+  public String checkApp() {
+    try {
+      JsonNode reply =
+          get(
+              graph("/oauth/access_token")
+                  .queryParam("client_id", props().metaAppId())
+                  .queryParam("client_secret", props().metaAppSecret())
+                  .queryParam("grant_type", "client_credentials"));
+      return reply.hasNonNull("access_token") ? null : "Facebook did not accept the app keys.";
+    } catch (SocialApiException e) {
+      return e.getMessage();
+    }
+  }
+
+  /** The settings in use right now (setup screen first, then .env). */
+  private SocialProperties props() {
+    return settings.current();
   }
 }

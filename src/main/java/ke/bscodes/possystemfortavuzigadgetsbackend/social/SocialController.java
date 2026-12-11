@@ -39,10 +39,28 @@ public class SocialController {
 
   private final SocialLinkService links;
   private final SocialPostService posts;
+  private final SocialSetupService setup;
 
-  public SocialController(SocialLinkService links, SocialPostService posts) {
+  public SocialController(
+      SocialLinkService links, SocialPostService posts, SocialSetupService setup) {
     this.links = links;
     this.posts = posts;
+    this.setup = setup;
+  }
+
+  /** The one-time app keys setup (owner). */
+  @GetMapping("/setup")
+  @PreAuthorize("hasAuthority('MANAGE_SETTINGS')")
+  public SocialSetupService.SetupView setup() {
+    return setup.view();
+  }
+
+  @PutMapping("/setup")
+  @PreAuthorize("hasAuthority('MANAGE_SETTINGS')")
+  public SocialSetupService.SetupResult saveSetup(
+      @AuthenticationPrincipal AuthUser me,
+      @Valid @RequestBody SocialSetupService.SetupRequest request) {
+    return setup.save(request, me.id());
   }
 
   @GetMapping("/accounts")

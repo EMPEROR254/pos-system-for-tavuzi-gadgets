@@ -47,7 +47,7 @@ public class MessageService {
   private final CustomerRepository customerRepository;
   private final CustomerService customers;
   private final SmsSender sender;
-  private final SmsProperties props;
+  private final SmsSettings settings;
   private final ShopProperties shop;
   private final Clock clock;
 
@@ -58,7 +58,7 @@ public class MessageService {
       CustomerRepository customerRepository,
       CustomerService customers,
       SmsSender sender,
-      SmsProperties props,
+      SmsSettings settings,
       ShopProperties shop,
       Clock clock) {
     this.messages = messages;
@@ -67,7 +67,7 @@ public class MessageService {
     this.customerRepository = customerRepository;
     this.customers = customers;
     this.sender = sender;
-    this.props = props;
+    this.settings = settings;
     this.shop = shop;
     this.clock = clock;
   }
@@ -142,7 +142,7 @@ public class MessageService {
       throw ApiException.badRequest("No customers who agreed to promotions match this audience.");
     }
     Instant requested = r.sendAt() == null || r.sendAt().isBefore(now) ? now : r.sendAt();
-    Instant sendsAt = props.quietHours().nextAllowed(requested);
+    Instant sendsAt = settings.current().quietHours().nextAllowed(requested);
     String full = promoText(r.message());
     SmsCampaign campaign =
         campaigns.save(new SmsCampaign(full, describe(r), audience.size(), userId, now));
@@ -229,6 +229,7 @@ public class MessageService {
   }
 
   public SmsAccount account() {
+    SmsProperties props = settings.current();
     QuietHours q = props.quietHours();
     return new SmsAccount(props.live(), sender.balance().orElse(null), q.start() + "-" + q.end());
   }
@@ -270,7 +271,8 @@ public class MessageService {
   }
 
   private String promoText(String message) {
-    String footer = props.promoFooter() == null ? "" : props.promoFooter().trim();
+    String saved = settings.current().promoFooter();
+    String footer = saved == null ? "" : saved.trim();
     return footer.isEmpty() ? message.trim() : message.trim() + " " + footer;
   }
 

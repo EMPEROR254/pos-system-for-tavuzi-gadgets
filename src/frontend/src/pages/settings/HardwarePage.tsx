@@ -135,7 +135,8 @@ function Advice() {
         </li>
         <li>
           <span className="font-medium">Android phone:</span> open the system in Chrome, then menu → “Add to Home
-          screen” to use it like an app. The phone must be on the shop Wi-Fi.
+          screen” to use it like an app. On the shop Wi-Fi it works straight away; away from the shop, set up Remote
+          access first (More → Remote access).
         </li>
       </ul>
     </section>

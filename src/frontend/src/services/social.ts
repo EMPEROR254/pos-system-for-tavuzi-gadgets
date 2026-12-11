@@ -69,3 +69,30 @@ export const listPosts = (page = 0) => request<Page<SocialPost>>(`/api/social/po
 
 export const retryPost = (id: number, network: SocialNetwork) =>
   request<void>(`/api/social/posts/${id}/retry/${network}`, { method: 'POST' })
+
+// One-time app keys setup (owner) - /api/social/setup.
+export type SocialSetup = {
+  publicUrl: string | null
+  domain: string | null
+  metaAppId: string | null
+  metaSecretSaved: boolean
+  metaRedirectUri: string | null
+  tiktokClientKey: string | null
+  tiktokSecretSaved: boolean
+  tiktokRedirectUri: string | null
+}
+
+/** Empty secrets = keep the saved ones. */
+export type SocialSetupInput = {
+  metaAppId: string
+  metaAppSecret: string
+  tiktokClientKey: string
+  tiktokClientSecret: string
+}
+
+export const getSocialSetup = () => request<SocialSetup>('/api/social/setup')
+export const saveSocialSetup = (body: SocialSetupInput) =>
+  request<{ setup: SocialSetup; metaProblem: string | null; tiktokProblem: string | null }>('/api/social/setup', {
+    method: 'PUT',
+    body,
+  })

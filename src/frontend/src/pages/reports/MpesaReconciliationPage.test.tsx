@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as etims from '../../services/etims'
 import * as reconciliation from '../../services/reconciliation'
@@ -9,7 +10,24 @@ vi.mock('../../services/etims', () => ({
   etimsSummary: vi.fn(),
   listEtimsInvoices: vi.fn(),
   retryEtimsInvoice: vi.fn(),
+  getEtimsSetup: vi.fn(),
+  saveEtimsDevice: vi.fn(),
+  activateEtims: vi.fn(),
+  setEtimsMode: vi.fn(),
 }))
+
+const etimsSetup: etims.EtimsSetup = {
+  mode: 'SANDBOX',
+  tin: 'P051234567X',
+  branchId: '00',
+  deviceSerial: 'KRA-OSCU-1',
+  cmcKeySaved: true,
+  activatedFor: 'SANDBOX',
+  taxpayerName: 'TAVUZI GADGETS',
+  branchName: 'Headquarter',
+  defaultItemClass: '4321150000',
+  testInvoices: 5,
+}
 
 beforeEach(() => {
   vi.mocked(reconciliation.reconcile).mockResolvedValue({
@@ -78,8 +96,38 @@ describe('MpesaReconciliationPage', () => {
 })
 
 describe('EtimsPage', () => {
+  it('activates the device on KRA’s test system without typing the cmcKey', async () => {
+    const notConnected = {
+      ...etimsSetup,
+      mode: 'OFF' as const,
+      cmcKeySaved: false,
+      activatedFor: null,
+      taxpayerName: null,
+      branchName: null,
+      testInvoices: 0,
+    }
+    vi.mocked(etims.etimsSummary).mockResolvedValue({ mode: 'OFF', pending: 2, sent: 0, rejected: 0 })
+    vi.mocked(etims.getEtimsSetup).mockResolvedValue(notConnected)
+    vi.mocked(etims.listEtimsInvoices).mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 25,
+      totalElements: 0,
+      totalPages: 0,
+    })
+    vi.mocked(etims.activateEtims).mockResolvedValue({ setup: etimsSetup, message: 'Connected to KRA’s test system.' })
+    renderApp('/settings/etims', 'OWNER')
+    expect(
+      await screen.findByText('Not connected to KRA yet. Sales are kept and all go once the steps below are done.'),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Activate on test system' }))
+    expect(etims.activateEtims).toHaveBeenCalledWith('SANDBOX', undefined)
+    expect(await screen.findByText('Connected to KRA’s test system.')).toBeInTheDocument()
+  })
+
   it('shows invoices KRA refused, with the reason, and sends them again', async () => {
     vi.mocked(etims.etimsSummary).mockResolvedValue({ mode: 'SANDBOX', pending: 0, sent: 5, rejected: 1 })
+    vi.mocked(etims.getEtimsSetup).mockResolvedValue(etimsSetup)
     vi.mocked(etims.listEtimsInvoices).mockResolvedValue({
       content: [
         {

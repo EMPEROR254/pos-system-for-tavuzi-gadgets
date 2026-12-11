@@ -1,6 +1,7 @@
-// KRA eTIMS (owner and manager): every sale and return becomes an eTIMS
-// invoice. See what reached KRA, what is waiting (e.g. internet down - it goes
-// by itself later) and what KRA refused, with the reason and a "send again".
+// KRA eTIMS (owner and manager): what eTIMS is, connecting the shop to KRA
+// step by step (EtimsSetup), and every invoice: what reached KRA, what is
+// waiting (e.g. internet down - it goes by itself later) and what KRA refused,
+// with the reason and a "send again".
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -8,11 +9,14 @@ import { Button } from '../../components/Button'
 import { inputClass } from '../../components/Field'
 import { ListEmpty, ListError, ListSkeleton, Pager, StatCard } from '../../components/ListStates'
 import { ApiError } from '../../services/api'
-import { etimsSummary, listEtimsInvoices, retryEtimsInvoice } from '../../services/etims'
+import { etimsSummary, getEtimsSetup, listEtimsInvoices, retryEtimsInvoice } from '../../services/etims'
+import { useSession } from '../../services/session'
 import { formatDateTime } from '../../utils/format'
+import { can } from '../../utils/permissions'
 import { toast } from '../../utils/toast'
+import { EtimsSetup } from './EtimsSetup'
 
-const MODE_LABEL = { OFF: 'Not connected yet', SANDBOX: 'KRA test system', PRODUCTION: 'Live with KRA' }
+const MODE_LABEL = { OFF: 'Not sending', SANDBOX: 'KRA test system', PRODUCTION: 'Live with KRA' }
 const STATUS = {
   SENT: { label: 'At KRA', tone: 'bg-brand-soft' },
   PENDING: { label: 'Waiting', tone: 'bg-background text-muted' },
@@ -21,7 +25,9 @@ const STATUS = {
 
 export default function EtimsPage() {
   const queryClient = useQueryClient()
+  const user = useSession((s) => s.user)
   const [status, setStatus] = useState('')
+  const setup = useQuery({ queryKey: ['etims', 'setup'], queryFn: getEtimsSetup })
   const [page, setPage] = useState(0)
   const summary = useQuery({ queryKey: ['etims', 'summary'], queryFn: etimsSummary })
   const invoices = useQuery({
@@ -44,16 +50,27 @@ export default function EtimsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">KRA eTIMS</h1>
-        <p className="text-sm text-muted">
-          Invoices go to KRA in the background. If the internet is down they wait and go when it is back.
+        <p className="max-w-3xl text-sm text-muted">
+          eTIMS is KRA's electronic invoice system: every sale must be sent to KRA, which signs it, and the receipt
+          prints KRA's signature and QR code. This system does it by itself in the background - if the internet is down,
+          invoices wait and go when it is back. (iTax is where VAT returns are filed; KRA uses these invoices there.)
         </p>
       </div>
       {summary.data?.mode === 'OFF' && (
         <p role="status" className="rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
-          eTIMS is not connected to KRA yet: invoices are kept and will all be sent once the shop's eTIMS device is
-          registered and set up (see docs/ETIMS.md).
+          {setup.data?.activatedFor
+            ? 'Sending to KRA is paused. Sales are kept and all go when it is resumed.'
+            : 'Not connected to KRA yet. Sales are kept and all go once the steps below are done.'}
         </p>
       )}
+      {setup.isPending ? (
+        <ListSkeleton label="Loading the KRA connection" rows={2} />
+      ) : setup.isError ? (
+        <ListError what="the KRA connection" error={setup.error} onRetry={() => void setup.refetch()} />
+      ) : (
+        <EtimsSetup setup={setup.data} canManage={can(user, 'MANAGE_SETTINGS')} />
+      )}
+      <h2 className="pt-2 font-semibold">Invoices</h2>
       <div className="grid gap-3 sm:grid-cols-4">
         <StatCard label="Connection" value={summary.data ? MODE_LABEL[summary.data.mode] : '…'} />
         <StatCard label="At KRA" value={summary.data?.sent ?? '…'} />

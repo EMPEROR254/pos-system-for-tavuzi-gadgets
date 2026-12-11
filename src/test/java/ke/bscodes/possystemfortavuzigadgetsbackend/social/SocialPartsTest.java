@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import javax.imageio.ImageIO;
 import ke.bscodes.possystemfortavuzigadgetsbackend.common.ApiException;
+import ke.bscodes.possystemfortavuzigadgetsbackend.settings.TokenCipher;
 import org.junit.jupiter.api.Test;
 
 class SocialPartsTest {
@@ -20,7 +21,7 @@ class SocialPartsTest {
 
   @Test
   void tokensAreEncryptedAndTamperingIsNoticed() {
-    TokenCipher cipher = new TokenCipher(props("a-long-enough-secret-key"));
+    TokenCipher cipher = new TokenCipher("a-long-enough-secret-key");
     String a = cipher.encrypt("page-token");
     assertThat(a).isNotEqualTo(cipher.encrypt("page-token")); // new IV every time
     assertThat(cipher.decrypt(a)).isEqualTo("page-token");
@@ -30,9 +31,9 @@ class SocialPartsTest {
     assertThatThrownBy(() -> cipher.decrypt(new String(chars)))
         .isInstanceOf(IllegalStateException.class);
     // Another key can't read it.
-    assertThatThrownBy(() -> new TokenCipher(props("a-different-secret-key")).decrypt(a))
+    assertThatThrownBy(() -> new TokenCipher("a-different-secret-key").decrypt(a))
         .isInstanceOf(IllegalStateException.class);
-    assertThat(new TokenCipher(props("short")).ready()).isFalse();
+    assertThat(new TokenCipher("short").ready()).isFalse();
   }
 
   @Test

@@ -3,9 +3,10 @@ package ke.bscodes.possystemfortavuzigadgetsbackend.etims;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * KRA eTIMS settings (application.yml "app.etims"), all from .env. mode OFF keeps invoices queued
- * (nothing is sent) until the shop's eTIMS device is registered with KRA; SANDBOX is KRA's test
- * system, PRODUCTION the real one. cmcKey is a secret KRA issues when the device is initialised.
+ * KRA eTIMS settings (application.yml "app.etims") from .env; the KRA eTIMS setup screen can
+ * override them (see EtimsSettings). mode OFF keeps invoices queued (nothing is sent) until the
+ * shop's eTIMS device is registered with KRA; SANDBOX is KRA's test system, PRODUCTION the real
+ * one. cmcKey is a secret KRA issues when the device is initialised.
  */
 @ConfigurationProperties(prefix = "app.etims")
 public record EtimsProperties(
@@ -31,6 +32,12 @@ public record EtimsProperties(
 
   public boolean enabled() {
     return mode != Mode.OFF;
+  }
+
+  /** The same settings pointed at another KRA system (used when activating the device). */
+  public EtimsProperties withMode(Mode other) {
+    return new EtimsProperties(
+        other, baseUrl, tin, branchId, deviceSerial, cmcKey, defaultItemClass, dispatchEnabled);
   }
 
   /** The OSCU API; baseUrl in .env wins (e.g. for a local test server). */

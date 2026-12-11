@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
   { to: '/settings/etims', label: 'KRA eTIMS', permission: 'VIEW_REPORTS', more: true },
   { to: '/admin/users', label: 'Staff', permission: 'MANAGE_USERS', more: true },
   { to: '/settings/hardware', label: 'Hardware', permission: 'MANAGE_SETTINGS', more: true },
+  { to: '/settings/remote-access', label: 'Remote access', permission: 'MANAGE_SETTINGS', more: true },
   { to: '/sync', label: 'Sync', permission: 'MAKE_SALE', more: true },
   { to: '/account', label: 'My account', more: true },
 ]

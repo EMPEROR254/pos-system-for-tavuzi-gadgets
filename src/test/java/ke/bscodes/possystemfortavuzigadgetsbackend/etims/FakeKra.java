@@ -51,6 +51,12 @@ public class FakeKra {
           } else if ("reject".equals(mode) && path.endsWith("saveSales")) {
             reply =
                 "{\"resultCd\":\"910\",\"resultMsg\":\"Invalid item class code\",\"data\":null}";
+          } else if (path.endsWith("selectInitInfo")) {
+            // Device activation: KRA hands over the device's secret cmcKey.
+            reply =
+                "{\"resultCd\":\"000\",\"resultMsg\":\"It is succeeded\",\"data\":{\"info\":"
+                    + "{\"tin\":\"P051234567X\",\"taxprNm\":\"TAVUZI GADGETS\",\"bhfId\":\"00\","
+                    + "\"bhfNm\":\"Headquarter\",\"cmcKey\":\"activated-cmc-key\"}}}";
           } else if (path.endsWith("saveSales")) {
             int n = receiptNo.incrementAndGet();
             reply =
